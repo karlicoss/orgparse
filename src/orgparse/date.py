@@ -389,12 +389,19 @@ class OrgDate:
         True
         >>> od.has_overlap((2012, 2, 11))
         True
+        >>> od.has_overlap(OrgDate((2012, 2, 1), (2012, 2, 20)))
+        True
 
         """
         if not isinstance(other, OrgDate):
             other = OrgDate(other)
         if self.has_end():
-            return self._datetime_in_range(other.start) or self._datetime_in_range(other.end)
+            return (
+                self._datetime_in_range(other.start)
+                or self._datetime_in_range(other.end)
+                # other can also start before and end after this range
+                or (other.has_end() and other._datetime_in_range(self.start))
+            )
         elif other.has_end():
             return other._datetime_in_range(self.start)
         elif self.start == other.start:
