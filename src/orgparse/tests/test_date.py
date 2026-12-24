@@ -46,3 +46,13 @@ def test_date_as_datetime() -> None:
 
     assert OrgDate._as_datetime(dt.date(*testdate)) == dt.datetime(*testdate, 0, 0, 0)
     assert OrgDate._as_datetime(dt.datetime(*testdatetime)) == dt.datetime(*testdatetime)
+
+
+def test_has_overlap_is_symmetric() -> None:
+    inner = OrgDate((2012, 2, 10), (2012, 2, 15))
+    outer = OrgDate((2012, 2, 1), (2012, 2, 20))
+    later = OrgDate((2012, 2, 16), (2012, 2, 18))
+    assert outer.has_overlap(inner)
+    assert inner.has_overlap(outer)
+    assert not inner.has_overlap(later)
+    assert not later.has_overlap(inner)
