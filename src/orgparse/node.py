@@ -1129,9 +1129,8 @@ class OrgRootNode(OrgBaseNode):
 
     # parsers
 
-    def _parse_pre(self):
+    def _parse_pre(self, ilines: Iterator[str]) -> None:
         """Call parsers which must be called before tree structuring"""
-        ilines: Iterator[str] = iter(self._lines)
         ilines = self._iparse_properties(ilines)
         ilines = self._iparse_timestamps(ilines)
         self._body_lines = list(ilines)
@@ -1168,11 +1167,10 @@ class OrgNode(OrgBaseNode):
 
     # parser
 
-    def _parse_pre(self):
+    def _parse_pre(self, ilines: Iterator[str]) -> None:
         """Call parsers which must be called before tree structuring"""
         self._parse_heading()
         # FIXME: make the following parsers "lazy"
-        ilines: Iterator[str] = iter(self._lines)
         try:
             next(ilines)  # skip heading
         except StopIteration:
@@ -1470,6 +1468,22 @@ class OrgNode(OrgBaseNode):
         return self._repeated_tasks
 
 
+def _parse_node(node: OrgRootNode | OrgNode) -> None:
+    lineno = node.linenumber
+
+    # Count source lines before parsers consume metadata such as property drawers.
+    def source_lines() -> Iterator[str]:
+        nonlocal lineno
+        for line in node._lines:
+            yield line
+            lineno += 1
+
+    try:
+        node._parse_pre(source_lines())
+    except ValueError as error:
+        raise ValueError(f'{node.env.filename}:{lineno}: {error}') from error
+
+
 def parse_lines(lines: Iterable[str], filename, env=None) -> OrgRootNode:
     if not env:
         env = OrgEnv(filename=filename)
@@ -1486,11 +1500,8 @@ def parse_lines(lines: Iterable[str], filename, env=None) -> OrgRootNode:
         node.linenumber = lineno
         nodelist.append(node)
     # parse headings (level, TODO, TAGs, and heading)
-    nodelist[0]._index = 0
-    # parse the root node
-    nodelist[0]._parse_pre()
-    for i, node in enumerate(nodelist[1:], 1):  # nodes except root node
+    for i, node in enumerate(nodelist):
         node._index = i
-        node._parse_pre()
+        _parse_node(node)
     env._nodes = nodelist
     return nodelist[0]  # root

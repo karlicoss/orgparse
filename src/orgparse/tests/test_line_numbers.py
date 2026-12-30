@@ -73,3 +73,21 @@ def test_preamble_end_linenumber(content: str, expected_end: int) -> None:
     root = loads(content)
     assert root.linenumber == 1
     assert root.end_linenumber == expected_end
+
+
+@pytest.mark.parametrize(
+    ('content', 'lineno'),
+    [
+        ('Preamble\n[2011-04-31 Sat]', 2),
+        ('* Parent\nBody\n** Child <2011-04-31 Sat>', 3),
+        ('* Task\nSCHEDULED: <2011-04-31 Sat>', 2),
+        ('* Task\n:PROPERTIES:\n:ID: one\n:END:\nBody\n<2011-04-31 Sat>', 6),
+        ('* Task\nCLOCK: [2011-04-31 Sat 10:00]--[2011-04-31 Sat 11:00]', 2),
+    ],
+)
+def test_invalid_date_location(content: str, lineno: int) -> None:
+    with pytest.raises(ValueError) as exc:
+        loads(content, filename='agenda.org')
+    assert str(exc.value).startswith(f'agenda.org:{lineno}: ')
+    assert isinstance(exc.value.__cause__, ValueError)
+    assert str(exc.value.__cause__) in str(exc.value)
